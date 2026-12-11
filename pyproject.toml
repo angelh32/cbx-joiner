@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cbz-wrap"
 version = "0.1.0"
-description = "A simple Python project with a pytest test suite."
+description = "A CLI and Tkinter GUI for reading and compiling CBZ/CBA/ZIP archives."
 requires-python = ">=3.10"
 
 [project.optional-dependencies]
@@ -13,6 +13,9 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 cbz-wrap = "cbz_wrap.main:main"
+
+[project.gui-scripts]
+cbz-wrap-gui = "cbz_wrap.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,6 +1,6 @@
 # cbz-wrap
 
-A small Python package with a command-line entry point and a pytest test suite.
+A small Python package with a command-line interface, a Tkinter GUI, and a pytest test suite.
 
 ## Layout
 
@@ -15,7 +15,12 @@ A small Python package with a command-line entry point and a pytest test suite.
 │       ├── __main__.py       # Enables `python -m cbz_wrap`
 │       ├── main.py           # CLI entry point
 │       ├── path_tools.py     # Path helpers
-│       └── read_zip.py       # Reading, creating, and compiling archives
+│       ├── read_zip.py       # Reading, creating, and compiling archives
+│       └── gui/
+│           ├── __init__.py
+│           ├── __main__.py   # Enables `python -m cbz_wrap.gui`
+│           ├── app.py        # Tkinter window and tabs
+│           └── controller.py # GUI-independent validation and operations
 ├── test/                     # pytest suite
 └── test-data/                # Sample CBZ fixtures
 ```
@@ -94,3 +99,28 @@ named after that chapter's archive. If two images end up with the same name,
 the later one gets `_2`, `_3`, and so on.
 
 Running with no arguments prints the help text. Relative paths are resolved against the current working directory.
+
+## GUI
+
+The GUI uses Tkinter, which is part of the standard library but requires a Python
+build that includes Tk. Check your interpreter with:
+
+```sh
+python -c "import tkinter; print(tkinter.TkVersion)"
+```
+
+If that reports `No module named '_tkinter'`, install a Python distribution with
+Tk support (for example the python.org installer or Homebrew's `python-tk`) and
+recreate the venv.
+
+Launch the GUI with the venv activated:
+
+```sh
+cbz-wrap-gui
+# or
+python -m cbz_wrap.gui
+```
+
+The **Read** tab opens an archive and displays its contents as a tree. The
+**Compile** tab lets you add chapter archives, choose an output file, optionally
+enable simplified names, and compile them into one archive.
