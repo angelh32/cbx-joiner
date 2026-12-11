@@ -69,8 +69,8 @@ Generated and ignored: `src/cbz_wrap.egg-info/`, `__pycache__/`, `.pytest_cache/
   and calls `load_archive`; `compile_chapters` validates and calls
   `add_files_from_chapters`. Imports no Tkinter, so tests need no display.
 - `src/cbz_wrap/gui/app.py`: Tkinter app with Read and Compile tabs. Uses file
-  dialogs, a `ttk.Treeview`, a chapter list, a simplify checkbox, and a
-  background thread for compilation.
+  dialogs, a `ttk.Treeview`, a chapter list that accepts archive files dropped
+  from the OS, a simplify checkbox, and a background thread for compilation.
 - `src/cbz_wrap/gui/__main__.py`: enables `python -m cbz_wrap.gui`.
 - `pyproject.toml` exposes `cbz-wrap` (CLI) and `cbz-wrap-gui` (GUI) entry
   points.
@@ -83,7 +83,7 @@ Generated and ignored: `src/cbz_wrap.egg-info/`, `__pycache__/`, `.pytest_cache/
 # One-time setup (or after changing pyproject.toml)
 python3 -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,gui]"
 
 # Tests
 python -m pytest

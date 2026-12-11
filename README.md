@@ -32,7 +32,7 @@ Create and activate a virtual environment, then install the package in editable 
 ```sh
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,gui]"
 ```
 
 Activating the venv puts the `cbz-wrap` command on your `PATH`. If you prefer not to activate it, call `venv/bin/cbz-wrap ...` from the project directory instead. Re-run `pip install -e .` after changing `pyproject.toml`.
@@ -123,4 +123,5 @@ python -m cbz_wrap.gui
 
 The **Read** tab opens an archive and displays its contents as a tree. The
 **Compile** tab lets you add chapter archives, choose an output file, optionally
-enable simplified names, and compile them into one archive.
+enable simplified names, and compile them into one archive. You can also drag
+CBZ/CBA/ZIP files from Finder or Explorer onto the chapter list.

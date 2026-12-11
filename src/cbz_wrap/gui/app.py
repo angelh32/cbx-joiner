@@ -4,14 +4,22 @@ import queue
 import threading
 import tkinter as tk
 import zipfile
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from .controller import compile_chapters, read_archive
+
+try:
+    from tkinterdnd2 import DND_FILES, TkinterDnD
+except ImportError:  # GUI still works without drag and drop
+    DND_FILES = None
+    TkinterDnD = None
 
 ARCHIVE_TYPES = [
     ("Comic archives", "*.cbz *.cba *.zip"),
     ("All files", "*.*"),
 ]
+ARCHIVE_SUFFIXES = {".cba", ".cbz", ".zip"}
 
 
 class ReadTab(ttk.Frame):
@@ -86,24 +94,16 @@ class CompileTab(ttk.Frame):
         self.status_var = tk.StringVar(
             value="Add chapters and choose an output archive."
         )
+        self.chapter_paths = []
         self._queue = queue.Queue()
         self._build()
 
     def _build(self):
-        output_form = ttk.Frame(self)
-        output_form.pack(fill="x")
-
-        ttk.Label(output_form, text="Output:").pack(side="left")
-        ttk.Entry(output_form, textvariable=self.output_var).pack(
-            side="left", fill="x", expand=True, padx=(6, 6)
-        )
-        ttk.Button(
-            output_form, text="Save as...", command=self._browse_output
-        ).pack(side="left")
-
         chapters_frame = ttk.Frame(self)
         chapters_frame.pack(fill="both", expand=True, pady=(10, 6))
-        ttk.Label(chapters_frame, text="Chapters:").pack(anchor="w")
+        ttk.Label(
+            chapters_frame, text="Chapters (drop files here):"
+        ).pack(anchor="w")
 
         list_frame = ttk.Frame(chapters_frame)
         list_frame.pack(fill="both", expand=True)
@@ -115,6 +115,13 @@ class CompileTab(ttk.Frame):
         self.chapter_list.configure(yscrollcommand=scrollbar.set)
         self.chapter_list.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
+
+        if DND_FILES is not None:
+            try:
+                self.chapter_list.drop_target_register(DND_FILES)
+                self.chapter_list.dnd_bind("<<Drop>>", self._on_drop)
+            except tk.TclError:
+                pass
 
         buttons = ttk.Frame(chapters_frame)
         buttons.pack(fill="x", pady=(6, 0))
@@ -134,10 +141,20 @@ class CompileTab(ttk.Frame):
             variable=self.simplify_var,
         ).pack(anchor="w", pady=(4, 6))
 
-        self.compile_button = ttk.Button(
-            self, text="Compile", command=self._start_compile
+        output_row = ttk.Frame(self)
+        output_row.pack(fill="x", pady=(0, 6))
+
+        ttk.Label(output_row, text="Output:").pack(side="left")
+        ttk.Entry(output_row, textvariable=self.output_var).pack(
+            side="left", fill="x", expand=True, padx=(6, 6)
         )
-        self.compile_button.pack(anchor="w")
+        ttk.Button(
+            output_row, text="Save as...", command=self._browse_output
+        ).pack(side="left")
+        self.compile_button = ttk.Button(
+            output_row, text="Compile", command=self._start_compile
+        )
+        self.compile_button.pack(side="left", padx=(6, 0))
 
         ttk.Label(self, textvariable=self.status_var).pack(fill="x", pady=(6, 0))
 
@@ -155,29 +172,46 @@ class CompileTab(ttk.Frame):
         filenames = filedialog.askopenfilenames(
             parent=self, title="Add chapter archives", filetypes=ARCHIVE_TYPES
         )
-        existing = set(self.chapter_list.get(0, "end"))
+        self._add_paths(filenames)
+
+    def _on_drop(self, event):
+        paths = self.tk.splitlist(event.data)
+        archives = [
+            path
+            for path in paths
+            if Path(path).suffix.lower() in ARCHIVE_SUFFIXES
+        ]
+        self._add_paths(archives)
+
+    def _add_paths(self, filenames):
+        existing = set(self.chapter_paths)
         for filename in filenames:
-            if filename not in existing:
-                self.chapter_list.insert("end", filename)
-                existing.add(filename)
+            path = Path(filename)
+            key = str(path)
+            if key not in existing:
+                self.chapter_paths.append(key)
+                self.chapter_list.insert("end", path.name)
+                existing.add(key)
         self._refresh_status()
 
     def _remove_selected(self):
         for index in reversed(self.chapter_list.curselection()):
             self.chapter_list.delete(index)
+            del self.chapter_paths[index]
         self._refresh_status()
 
     def _clear_chapters(self):
         self.chapter_list.delete(0, "end")
+        self.chapter_paths.clear()
         self._refresh_status()
 
     def _refresh_status(self):
-        count = self.chapter_list.size()
+        count = len(self.chapter_paths)
         self.status_var.set(f"{count} chapter(s) selected.")
 
     def _start_compile(self):
         output = self.output_var.get()
-        chapters = list(self.chapter_list.get(0, "end"))
+        chapters = list(self.chapter_paths)
         simplify = self.simplify_var.get()
 
         self.compile_button.config(state="disabled")
@@ -232,6 +266,12 @@ class CbzWrapApp:
 
 
 def main():
-    root = tk.Tk()
+    if TkinterDnD is not None:
+        try:
+            root = TkinterDnD.Tk()
+        except (RuntimeError, tk.TclError):
+            root = tk.Tk()
+    else:
+        root = tk.Tk()
     CbzWrapApp(root)
     root.mainloop()
