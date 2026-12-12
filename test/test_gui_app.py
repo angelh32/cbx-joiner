@@ -106,7 +106,7 @@ def test_read_tab_previews_selected_image(tmp_path):
         assert read_tab._preview_photo is not None
         assert read_tab._preview_photo.width() <= 320
         assert read_tab._preview_photo.height() <= 480
-        assert "001.png" in read_tab.preview_info_var.get()
+        assert "001.png · 640×960" in read_tab.preview_info_var.get()
 
         read_tab.tree.selection_set(text_item)
         read_tab._on_select()

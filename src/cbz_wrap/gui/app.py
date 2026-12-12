@@ -148,11 +148,11 @@ class ReadTab(ttk.Frame):
                 data = archive.read(entry)
             image = Image.open(io.BytesIO(data))
             image = ImageOps.exif_transpose(image)
+            original_size = image.size
             image.thumbnail(self._preview_bounds(), Image.Resampling.LANCZOS)
             if image.mode not in ("RGB", "RGBA"):
                 image = image.convert("RGBA")
             photo = ImageTk.PhotoImage(image)
-            size = image.size
         except (
             UnidentifiedImageError,
             OSError,
@@ -167,7 +167,7 @@ class ReadTab(ttk.Frame):
         self.preview_label.configure(image=photo, text="")
         self._preview_photo = photo
         self.preview_info_var.set(
-            f"{Path(entry).name} · {size[0]}×{size[1]}"
+            f"{Path(entry).name} · {original_size[0]}×{original_size[1]}"
         )
 
     def _preview_bounds(self):
