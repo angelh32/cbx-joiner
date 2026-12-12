@@ -121,7 +121,8 @@ cbz-wrap-gui
 python -m cbz_wrap.gui
 ```
 
-The **Read** tab opens an archive and displays its contents as a tree. The
-**Compile** tab lets you add chapter archives, choose an output file, optionally
-enable simplified names, and compile them into one archive. You can also drag
+The **Read** tab opens an archive, displays its contents as a tree, and shows a
+preview of the selected image on the right (up to 320×480). The **Compile** tab
+lets you add chapter archives, choose an output file, optionally enable
+simplified names, and compile them into one archive. You can also drag
 CBZ/CBA/ZIP files from Finder or Explorer onto the chapter list.

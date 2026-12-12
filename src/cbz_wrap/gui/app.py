@@ -1,5 +1,6 @@
 """Tkinter interface for cbz-wrap."""
 
+import io
 import queue
 import threading
 import tkinter as tk
@@ -7,7 +8,16 @@ import zipfile
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from ..read_zip import IMAGE_EXTENSIONS
 from .controller import compile_chapters, read_archive
+
+try:
+    from PIL import Image, ImageOps, ImageTk, UnidentifiedImageError
+except ImportError:  # previews are optional without Pillow
+    Image = None
+    ImageOps = None
+    ImageTk = None
+    UnidentifiedImageError = OSError
 
 try:
     from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -20,6 +30,8 @@ ARCHIVE_TYPES = [
     ("All files", "*.*"),
 ]
 ARCHIVE_SUFFIXES = {".cba", ".cbz", ".zip"}
+PREVIEW_MAX_SIZE = (320, 480)
+PREVIEW_PLACEHOLDER = "Select an image"
 
 
 class ReadTab(ttk.Frame):
@@ -29,6 +41,10 @@ class ReadTab(ttk.Frame):
         super().__init__(master, padding=10)
         self.archive_var = tk.StringVar()
         self.status_var = tk.StringVar(value="Choose an archive to view.")
+        self.preview_info_var = tk.StringVar(value="")
+        self._archive_path = None
+        self._item_paths = {}
+        self._preview_photo = None
         self._build()
 
     def _build(self):
@@ -44,9 +60,10 @@ class ReadTab(ttk.Frame):
             side="left", padx=(6, 0)
         )
 
-        tree_frame = ttk.Frame(self)
-        tree_frame.pack(fill="both", expand=True, pady=(10, 6))
+        content = ttk.Panedwindow(self, orient="horizontal")
+        content.pack(fill="both", expand=True, pady=(10, 6))
 
+        tree_frame = ttk.Frame(content)
         self.tree = ttk.Treeview(tree_frame, show="tree")
         scrollbar = ttk.Scrollbar(
             tree_frame, orient="vertical", command=self.tree.yview
@@ -54,6 +71,25 @@ class ReadTab(ttk.Frame):
         self.tree.configure(yscrollcommand=scrollbar.set)
         self.tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
+        content.add(tree_frame, weight=3)
+
+        preview_frame = ttk.LabelFrame(
+            content, text="Preview", padding=8, width=340, height=480
+        )
+        preview_frame.pack_propagate(False)
+        self.preview_label = ttk.Label(
+            preview_frame,
+            text=PREVIEW_PLACEHOLDER,
+            anchor="center",
+            justify="center",
+        )
+        self.preview_label.pack(fill="both", expand=True)
+        ttk.Label(
+            preview_frame, textvariable=self.preview_info_var, anchor="center"
+        ).pack(fill="x", pady=(6, 0))
+        content.add(preview_frame, weight=0)
+
+        self.tree.bind("<<TreeviewSelect>>", self._on_select)
 
         ttk.Label(self, textvariable=self.status_var).pack(fill="x")
 
@@ -66,6 +102,9 @@ class ReadTab(ttk.Frame):
             self._load()
 
     def _load(self):
+        self._clear_preview()
+        self._archive_path = None
+        self._item_paths.clear()
         try:
             files, tree = read_archive(self.archive_var.get())
         except (OSError, ValueError, zipfile.BadZipFile) as exc:
@@ -73,15 +112,78 @@ class ReadTab(ttk.Frame):
             messagebox.showerror("cbz-wrap", str(exc), parent=self)
             return
 
+        self._archive_path = Path(self.archive_var.get())
         self.tree.delete(*self.tree.get_children())
         self._insert_tree("", tree)
         self.status_var.set(f"{len(files)} file(s) in archive.")
 
-    def _insert_tree(self, parent, tree):
+    def _insert_tree(self, parent, tree, prefix=""):
         for name, children in sorted(tree.items()):
+            entry = f"{prefix}/{name}" if prefix else name
             item = self.tree.insert(parent, "end", text=name, open=True)
+            self._item_paths[item] = entry
             if children:
-                self._insert_tree(item, children)
+                self._insert_tree(item, children, entry)
+
+    def _on_select(self, event=None):
+        selection = self.tree.selection()
+        if not selection:
+            self._clear_preview()
+            return
+
+        entry = self._item_paths.get(selection[0])
+        if not entry or Path(entry).suffix.lower() not in IMAGE_EXTENSIONS:
+            self._clear_preview("Select an image file.")
+            return
+
+        self._show_preview(entry)
+
+    def _show_preview(self, entry):
+        if self._archive_path is None or Image is None:
+            self._clear_preview("Preview unavailable.")
+            return
+
+        try:
+            with zipfile.ZipFile(self._archive_path) as archive:
+                data = archive.read(entry)
+            image = Image.open(io.BytesIO(data))
+            image = ImageOps.exif_transpose(image)
+            image.thumbnail(self._preview_bounds(), Image.Resampling.LANCZOS)
+            if image.mode not in ("RGB", "RGBA"):
+                image = image.convert("RGBA")
+            photo = ImageTk.PhotoImage(image)
+            size = image.size
+        except (
+            UnidentifiedImageError,
+            OSError,
+            KeyError,
+            RuntimeError,
+            ValueError,
+            zipfile.BadZipFile,
+        ):
+            self._clear_preview("Preview unavailable.")
+            return
+
+        self.preview_label.configure(image=photo, text="")
+        self._preview_photo = photo
+        self.preview_info_var.set(
+            f"{Path(entry).name} · {size[0]}×{size[1]}"
+        )
+
+    def _preview_bounds(self):
+        width, height = PREVIEW_MAX_SIZE
+        label_width = self.preview_label.winfo_width()
+        label_height = self.preview_label.winfo_height()
+        if label_width > 1:
+            width = min(width, label_width)
+        if label_height > 1:
+            height = min(height, label_height)
+        return width, height
+
+    def _clear_preview(self, message=PREVIEW_PLACEHOLDER):
+        self.preview_label.configure(image="", text=message)
+        self._preview_photo = None
+        self.preview_info_var.set("")
 
 
 class CompileTab(ttk.Frame):
@@ -253,8 +355,8 @@ class CbzWrapApp:
     def __init__(self, root):
         self.root = root
         root.title("cbz-wrap")
-        root.geometry("900x600")
-        root.minsize(700, 450)
+        root.geometry("1000x700")
+        root.minsize(700, 550)
 
         self.notebook = ttk.Notebook(root)
         self.notebook.pack(fill="both", expand=True, padx=8, pady=8)
