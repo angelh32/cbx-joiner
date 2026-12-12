@@ -70,6 +70,16 @@ def _print_tree(tree, prefix=""):
             _print_tree(children, prefix + ("    " if is_last else "│   "))
 
 
+def load_archive(filename):
+    """Return ``(file_names, tree)`` for a zip archive.
+
+    File names exclude directory entries; the tree includes every entry and
+    can be used directly by a GUI tree widget.
+    """
+    with zipfile.ZipFile(filename) as archive:
+        return _archive_files(archive), _build_tree(archive.namelist())
+
+
 def read_zip(filename):
     """Print the archive contents as a tree and return the file names.
 
@@ -77,9 +87,7 @@ def read_zip(filename):
     list, but are used to reconstruct the printed tree. ``filename`` may be a
     path string or a path-like object.
     """
-    with zipfile.ZipFile(filename) as archive:
-        list_of_files = _archive_files(archive)
-        tree = _build_tree(archive.namelist())
+    list_of_files, tree = load_archive(filename)
 
     print(Path(filename).name)
     _print_tree(tree)

@@ -1,6 +1,6 @@
 # cbz-wrap
 
-A small Python package with a command-line entry point and a pytest test suite.
+A small Python package with a command-line interface, a Tkinter GUI, and a pytest test suite.
 
 ## Layout
 
@@ -15,7 +15,12 @@ A small Python package with a command-line entry point and a pytest test suite.
 │       ├── __main__.py       # Enables `python -m cbz_wrap`
 │       ├── main.py           # CLI entry point
 │       ├── path_tools.py     # Path helpers
-│       └── read_zip.py       # Reading, creating, and compiling archives
+│       ├── read_zip.py       # Reading, creating, and compiling archives
+│       └── gui/
+│           ├── __init__.py
+│           ├── __main__.py   # Enables `python -m cbz_wrap.gui`
+│           ├── app.py        # Tkinter window and tabs
+│           └── controller.py # GUI-independent validation and operations
 ├── test/                     # pytest suite
 └── test-data/                # Sample CBZ fixtures
 ```
@@ -27,7 +32,7 @@ Create and activate a virtual environment, then install the package in editable 
 ```sh
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,gui]"
 ```
 
 Activating the venv puts the `cbz-wrap` command on your `PATH`. If you prefer not to activate it, call `venv/bin/cbz-wrap ...` from the project directory instead. Re-run `pip install -e .` after changing `pyproject.toml`.
@@ -94,3 +99,30 @@ named after that chapter's archive. If two images end up with the same name,
 the later one gets `_2`, `_3`, and so on.
 
 Running with no arguments prints the help text. Relative paths are resolved against the current working directory.
+
+## GUI
+
+The GUI uses Tkinter, which is part of the standard library but requires a Python
+build that includes Tk. Check your interpreter with:
+
+```sh
+python -c "import tkinter; print(tkinter.TkVersion)"
+```
+
+If that reports `No module named '_tkinter'`, install a Python distribution with
+Tk support (for example the python.org installer or Homebrew's `python-tk`) and
+recreate the venv.
+
+Launch the GUI with the venv activated:
+
+```sh
+cbz-wrap-gui
+# or
+python -m cbz_wrap.gui
+```
+
+The **Read** tab opens an archive, displays its contents as a tree, and shows a
+preview of the selected image on the right (up to 320×480). The **Compile** tab
+lets you add chapter archives, choose an output file, optionally enable
+simplified names, and compile them into one archive. You can also drag
+CBZ/CBA/ZIP files from Finder or Explorer onto the chapter list.
